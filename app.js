@@ -78,6 +78,102 @@ const SEED_TRIPS = [
     notes:'Excursions (volcano tour, night tour, chocolate, coffee, hanging bridges) still to be priced and booked.'
   },
   {
+    id:'europe-1-2027', name:'Europe — Scotland, England &amp; France', flag:'🇬🇧🇫🇷', mode:'girlfriend', region:'europe',
+    date:'2027-04-24', dateLabel:'24 Apr – 15 May, 2027 · With GF 💕',
+    startDate:'2027-04-24', endDate:'2027-05-15', days:22, dist:11340,
+    currency:'USD',
+    stats:[['$days','Days'],['8','Stops'],['$spend','Spent']],
+    highlights:[['🏰','Edinburgh Castle &amp; the Royal Mile'],['🏔️','Highlands road trip — Glencoe &amp; Loch Ness'],['🗼','London, the Côte d’Azur &amp; Paris']],
+    cities:[
+      {name:'Edinburgh',country:'United Kingdom',lat:55.95,lng:-3.19,flag:'🇬🇧'},
+      {name:'Glencoe',country:'United Kingdom',lat:56.68,lng:-5.10,flag:'🇬🇧'},
+      {name:'Inverness',country:'United Kingdom',lat:57.48,lng:-4.22,flag:'🇬🇧'},
+      {name:'London',country:'United Kingdom',lat:51.51,lng:-0.13,flag:'🇬🇧'},
+      {name:'Liverpool',country:'United Kingdom',lat:53.41,lng:-2.99,flag:'🇬🇧'},
+      {name:'Nice',country:'France',lat:43.70,lng:7.27,flag:'🇫🇷'},
+      {name:'Paris',country:'France',lat:48.86,lng:2.35,flag:'🇫🇷'}
+    ],
+    stops:[
+      {
+        place:'Edinburgh', country:'United Kingdom', nights:4,
+        lodging:{name:'Airbnb — Cockburn Street', type:'airbnb', checkIn:'2027-04-24', checkOut:'2027-04-28', cost:1062},
+        transfer:'easyJet flight, 21:25 – 22:15 (arrive late the first night)',
+        eat:['Chez Jules','Royal Mile Tavern','Howies','Oink']
+      },
+      {
+        place:'Glencoe', country:'United Kingdom', nights:1,
+        lodging:{name:'The Isles of Glencoe Hotel', type:'hotel', checkIn:'2027-04-28', checkOut:'2027-04-29', cost:265},
+        transfer:'Rental car from Edinburgh — Loch Lomond → Glencoe (~3.5 h driving)'
+      },
+      {
+        place:'Inverness', country:'United Kingdom', nights:1,
+        lodging:{name:'Ardross Glencairn', type:'hotel', checkIn:'2027-04-29', checkOut:'2027-04-30', cost:136},
+        transfer:'Glenfinnan → Fort William → Loch Ness (~2.5 h driving)'
+      },
+      {
+        place:'London', country:'United Kingdom', nights:3,
+        lodging:{name:'Airbnb — Westminster', type:'airbnb', checkIn:'2027-04-30', checkOut:'2027-05-06', cost:1444},
+        transfer:'Drive back to Edinburgh (~3.15 h), then train to London'
+      },
+      {
+        place:'Liverpool', country:'United Kingdom', nights:1,
+        transfer:'2 h by train from London'
+      },
+      {
+        place:'London', country:'United Kingdom', nights:2,
+        transfer:'Back from Liverpool'
+      },
+      {
+        place:'Nice', country:'France', nights:5,
+        lodging:{name:'Airbnb — Rue Paul Déroulède', type:'airbnb', checkIn:'2027-05-06', checkOut:'2027-05-11', cost:804},
+        transfer:'Fly London → Nice'
+      },
+      {
+        place:'Paris', country:'France', nights:4,
+        lodging:{name:'Airbnb — Le Marais', type:'airbnb', checkIn:'2027-05-11', checkOut:'2027-05-15', cost:930},
+        eat:['Hachis parmentier de canard confit','Blanquette de veau','Caviar','Foie gras','Soupe à l’oignon','Soupe de Paul Bocuse','Coq au vin','Tournedos Rossini','Lièvre à la royale','Côte de bœuf','Canard au sang','Cassoulet']
+      }
+    ],
+    itinerary:[
+      {date:'2027-04-24', place:'Travel → Edinburgh', text:'easyJet flight 21:25 – 22:15, arrive late.'},
+      {date:'2027-04-25', place:'Edinburgh', text:'New Town &amp; Princes Street Gardens, Calton Hill (views), National Museum of Scotland (free), St James Quarter for football shirts.'},
+      {date:'2027-04-26', place:'Edinburgh', text:'Old Town: Edinburgh Castle (book ahead, 2–3 h), Royal Mile &amp; St Giles’ Cathedral, Victoria Street, dinner in the Grassmarket.'},
+      {date:'2027-04-27', place:'Edinburgh', text:'Mary King’s Close (book, guided only), free Harry Potter walking tour, Dean Village, St Bernard’s Well, Stockbridge (Circus Lane, Water of Leith).'},
+      {date:'2027-04-28', place:'Highlands', text:'Edinburgh → Loch Lomond (stop in Luss) → Glencoe: Three Sisters viewpoint, Signal Rock, Torren Lochan, Glencoe Lochan. Castle Stalker in the afternoon.'},
+      {date:'2027-04-29', place:'Highlands', text:'Glenfinnan early for the Harry Potter train over the viaduct (~10:45), Old Inverlochy Castle, Fort Augustus locks, Urquhart Castle on Loch Ness.'},
+      {date:'2027-04-30', place:'London', text:'Drive back to Edinburgh (~3.15 h) and train to London.'},
+      {date:'2027-05-01', place:'London', text:'Warner Bros. Studio Tour (Harry Potter), Big Ben, Westminster Abbey, Buckingham Palace (Changing of the Guard), Tower of London, Tower Bridge, London Eye, British Museum.', note:'Also: Camden Town, Soho, Notting Hill, Marylebone, Greenwich, Chelsea, Hampstead · Hyde Park, Kensington Gardens, St James’s Park, Borough Market · Classic Football Shirts store'},
+      {date:'2027-05-03', place:'Liverpool', text:'2 h by train. Abbey Road (Beatles), Calderstones. Liverpool – Chelsea (tickets on StubHub).'},
+      {date:'2027-05-04', place:'London', text:'Back in London.'},
+      {date:'2027-05-06', place:'Côte d’Azur', text:'Cannes + Antibes — go first, the Cannes festival starts on 11 May.'},
+      {date:'2027-05-07', place:'Côte d’Azur', text:'St-Tropez — Ramatuelle, Port Grimaud, Pampelonne, St-Paul-de-Vence.'},
+      {date:'2027-05-08', place:'Côte d’Azur', text:'Èze + Monaco + Paloma Beach.'},
+      {date:'2027-05-09', place:'Nice', text:'Flower market, old town, Colline du Château (views), Cours Saleya. Nice vs Olympique de Marseille that day.'},
+      {date:'2027-05-10', place:'Côte d’Azur', text:'Menton.'},
+      {date:'2027-05-11', place:'Paris', text:'Versailles, Louvre, Eiffel Tower, Montmartre, Arc de Triomphe, Petit Palais, Notre-Dame, Palais Garnier.'},
+      {date:'2027-05-15', place:'Travel', text:'Flight back to Buenos Aires.'}
+    ],
+    expenses:[
+      {category:'Flights', label:'Round-trip airfare', amount:3100},
+      {category:'Flights', label:'Flight to Edinburgh', amount:382},
+      {category:'Lodging', label:'Airbnb — Edinburgh (4 nights)', amount:1062},
+      {category:'Lodging', label:'The Isles of Glencoe Hotel (1 night)', amount:265},
+      {category:'Lodging', label:'Ardross Glencairn — Inverness (1 night)', amount:136},
+      {category:'Lodging', label:'Airbnb — London', amount:1444},
+      {category:'Lodging', label:'Airbnb — Nice (5 nights)', amount:804},
+      {category:'Lodging', label:'Airbnb — Paris (4 nights)', amount:930}
+    ],
+    transport:[
+      {mode:'✈️', label:'Flight to Edinburgh', detail:'24 Apr · easyJet 21:25 – 22:15'},
+      {mode:'🚗', label:'Rental car — Edinburgh &amp; the Highlands', detail:'28–30 Apr · still to book'},
+      {mode:'🚆', label:'Train Edinburgh → London', detail:'30 Apr · still to book'},
+      {mode:'🚆', label:'London ⇄ Liverpool', detail:'3–4 May · ~2 h each way'},
+      {mode:'✈️', label:'Flight London → Nice', detail:'6 May'},
+      {mode:'✈️', label:'Flight home', detail:'15 May'}
+    ],
+    notes:'To do: Sabri’s ETA for the UK, rental car in Edinburgh, train Edinburgh → London. Book Edinburgh Castle and Mary King’s Close ahead.'
+  },
+  {
     id:'florianopolis-2026', name:'Florianópolis', flag:'🇧🇷', mode:'solo', region:'america',
     date:'2026-10-31', dateLabel:'31 Oct – 4 Nov, 2026 · With friends', days:5, dist:1217,
     startDate:'2026-10-31', endDate:'2026-11-04',
