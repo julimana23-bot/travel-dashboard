@@ -245,7 +245,7 @@ const SEED_TRIPS = [
     id:'la-2026', name:'Los Angeles', flag:'🇺🇸', mode:'solo', region:'america',
     date:'2026-08-04', dateLabel:'4–9 Aug, 2026', days:6, dist:9852,
     stats:[['$days','Days'],['1','City'],['300','km']],
-    highlights:[['🔭','Griffith Observatory &amp; Hollywood Hills'],['🏖️','Santa Monica &amp; Venice Beach'],['🌴','Downtown LA &amp; Arts District']],
+    highlights:[['🔭','Griffith Observatory &amp; Hollywood Hills'],['🏖️','Santa Monica &amp; Venice Beach'],['🌴','Downtown LA &amp; Arts District'],['🎬','Warner Bros. Studio Tour Hollywood']],
     cities:[{name:'Los Angeles',country:'United States',lat:34.05,lng:-118.24,flag:'🇺🇸'}]
   },
   {
