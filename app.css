@@ -411,3 +411,6 @@ body.share-mode{overflow:auto!important;padding:0!important;margin:0!important;b
 .sp-cta{display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;border:1px solid rgba(167,139,250,.35);color:#c9b8fc;font-weight:600;font-size:.9rem;text-decoration:none}
 .sp-cta:hover{background:rgba(167,139,250,.1)}
 @media(max-width:768px){.sp-wrap{padding:24px 16px 40px}.sp-head h1{font-size:1.4rem}}
+.rev-name-input{flex:1;min-width:0;background:transparent;border:1px solid transparent;border-radius:8px;color:#e4e4e7;font-size:.95rem;font-weight:600;padding:5px 8px;font-family:inherit;outline:none}
+.rev-name-input:hover{border-color:rgba(255,255,255,.12)}
+.rev-name-input:focus{border-color:#a78bfa;background:#26262b}
