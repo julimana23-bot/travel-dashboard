@@ -392,3 +392,22 @@ body.map-fs-open{overflow:hidden}
 /* "Ctrl + scroll to zoom" hint over the embedded map */
 .map-zoom-hint{position:absolute;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:rgba(9,9,11,.45);color:#e4e4e7;font-size:.9rem;font-weight:600;pointer-events:none;opacity:0;transition:opacity .25s}
 .map-zoom-hint.show{opacity:1}
+/* Share a trip */
+.tf-share{flex-direction:column;gap:10px}
+.tf-share-h b{display:block;font-size:.92rem;margin-bottom:3px}
+.tf-share-h span{font-size:.78rem;color:#a6a6ad;line-height:1.4}
+.tf-share-opt{display:flex;align-items:center;gap:8px;font-size:.84rem;color:#d4d4d8;cursor:pointer}
+.tf-share-opt input{accent-color:#a78bfa;width:16px;height:16px}
+.tf-share-url{width:100%;box-sizing:border-box;background:#26262b;border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#e4e4e7;font-size:.78rem;padding:8px 10px;font-family:inherit}
+.tf-share-btns{display:flex;gap:10px}
+body.share-mode>*:not(.share-page):not(#toast){display:none!important}
+body.share-mode{overflow:auto!important;padding:0!important;margin:0!important;background:#141416!important}
+.share-page{min-height:100vh;min-height:100dvh;background:#141416;color:#e9e9ec}
+.sp-wrap{max-width:680px;margin:0 auto;padding:40px 20px 56px}
+.sp-wrap section{margin-bottom:28px}
+.sp-head{margin-bottom:22px}
+.sp-kicker{font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;color:#a78bfa;font-weight:700;margin-bottom:8px}
+.sp-head h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp-cta{display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;border:1px solid rgba(167,139,250,.35);color:#c9b8fc;font-weight:600;font-size:.9rem;text-decoration:none}
+.sp-cta:hover{background:rgba(167,139,250,.1)}
+@media(max-width:768px){.sp-wrap{padding:24px 16px 40px}.sp-head h1{font-size:1.4rem}}

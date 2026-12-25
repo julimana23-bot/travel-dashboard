@@ -1325,6 +1325,7 @@ function renderFlyout(t) {
 
   html += `</div><div class="tf-foot">
     <button class="tf-btn tf-primary" data-tf-edit>Edit</button>
+    <button class="tf-btn" data-tf-share>Share</button>
     <button class="tf-btn tf-danger" data-tf-del>Delete</button>
   </div>`;
   tfPanel.innerHTML = html;
@@ -1378,6 +1379,8 @@ tripFlyout.addEventListener('click', e => {
   if (e.target.closest('[data-tf-edit]')) {
     const t = trips.find(x => x.id === id);
     closeFlyout(); switchTab('add'); renderManual(t);
+  } else if (e.target.closest('[data-tf-share]')) {
+    openShareDialog(trips.find(x => x.id === id));
   } else if (e.target.closest('[data-tf-del]')) {
     const t = trips.find(x => x.id === id);
     if (t && confirm(`Delete "${t.name}"? This can't be undone.`)) {
@@ -2176,3 +2179,126 @@ document.querySelectorAll('.add-trip-btn').forEach(b => b.addEventListener('clic
 })();
 
 if (window.lucide) lucide.createIcons();
+
+
+// ---- SHARE A TRIP ----
+// "What did you do on that trip?" → send a link instead of typing it all out. The trip travels
+// inside the link (compressed, after the #, so it never reaches the server); whoever opens it
+// gets a read-only guide. Nothing private goes in: no addresses, booking codes, check-in dates
+// or notes, and costs only when you tick the box.
+const plainText = s => { const d = document.createElement('textarea'); d.innerHTML = String(s == null ? '' : s); return d.value; };
+const scrubCodes = s => plainText(s)
+  .replace(/\s*[·,]?\s*\b(?:conf(?:irmation)?|reserva|reservation|booking|ref)\b\.?\s*[:#]?\s*(?:no\.?\s*)?[A-Z0-9-]*\d[A-Z0-9-]{3,}/gi, '')
+  .trim();
+const scrubMoney = s => s.replace(/\s*[·,]?\s*(?:US)?\$\s?[\d.,]+/g, '').trim();
+
+function sharePayload(t, withCosts) {
+  const txt = s => { const v = scrubCodes(s); return withCosts ? v : scrubMoney(v); };
+  const p = {
+    v: 1, name: plainText(t.name), flag: t.flag, dateLabel: plainText(t.dateLabel),
+    startDate: t.startDate, endDate: t.endDate, days: t.days,
+    highlights: (t.highlights || []).map(([i, x]) => [i, txt(x)]),
+    cities: (t.cities || []).map(c => ({ name: plainText(c.name), country: c.country, flag: c.flag })),
+  };
+  if (t.stops && t.stops.length) p.stops = t.stops.map(st => {
+    const o = { place: plainText(st.place), nights: st.nights };
+    if (st.lodging) { o.lodging = { name: txt(st.lodging.name), type: st.lodging.type }; if (withCosts && st.lodging.cost) o.lodging.cost = st.lodging.cost; }
+    if (st.transfer) o.transfer = txt(st.transfer);
+    if (st.eat && st.eat.length) o.eat = st.eat.map(plainText);
+    return o;
+  });
+  if (t.itinerary && t.itinerary.length) p.itinerary = t.itinerary.map(d => ({ date: d.date, place: txt(d.place), text: txt(d.text), ...(d.note ? { note: txt(d.note) } : {}) }));
+  if (t.transport && t.transport.length) p.transport = t.transport.map(m => ({ mode: m.mode, label: txt(m.label), ...(m.detail ? { detail: txt(m.detail) } : {}) }));
+  if (withCosts && t.expenses && t.expenses.length) p.expenses = t.expenses.map(e => ({ category: e.category, label: txt(e.label), amount: +e.amount || 0 }));
+  return p;
+}
+
+const b64url = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64url = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function pipeBytes(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function encodeShare(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (typeof CompressionStream === 'function') return 'z' + b64url(await pipeBytes(raw, new CompressionStream('deflate-raw')));
+  return 'j' + b64url(raw);
+}
+async function decodeShare(code) {
+  const kind = code[0], bytes = unb64url(code.slice(1));
+  const raw = kind === 'z' ? await pipeBytes(bytes, new DecompressionStream('deflate-raw')) : bytes;
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+const shareBase = () => location.href.split('#')[0];
+
+function openShareDialog(t) {
+  if (!t) return;
+  const hasCosts = tripSpend(t) > 0;
+  const foot = tfPanel.querySelector('.tf-foot');
+  foot.outerHTML = `<div class="tf-foot tf-share">
+    <div class="tf-share-h"><b>Share this trip</b><span>Anyone with the link sees a read-only guide — route, stays, places to eat and the day by day. Addresses, booking codes and notes stay private.</span></div>
+    ${hasCosts ? '<label class="tf-share-opt"><input type="checkbox" data-share-costs> Include costs</label>' : ''}
+    <input class="tf-share-url" readonly aria-label="Share link" hidden>
+    <div class="tf-share-btns">
+      <button class="tf-btn tf-primary" data-share-copy>Copy link</button>
+      ${navigator.share ? '<button class="tf-btn" data-share-native>Share…</button>' : ''}
+      <button class="tf-btn" data-share-cancel>Cancel</button>
+    </div>
+  </div>`;
+  const box = tfPanel.querySelector('.tf-share');
+  const link = async () => shareBase() + '#share=' + await encodeShare(sharePayload(t, !!box.querySelector('[data-share-costs]:checked')));
+  box.addEventListener('click', async e => {
+    if (e.target.closest('[data-share-cancel]')) { renderFlyout(t); return; }
+    if (e.target.closest('[data-share-native]')) {
+      try { await navigator.share({ title: plainText(t.name), text: `My trip: ${plainText(t.name)}`, url: await link() }); } catch (err) {}
+      return;
+    }
+    if (e.target.closest('[data-share-copy]')) {
+      const url = await link();
+      try { await navigator.clipboard.writeText(url); renderFlyout(t); showToast('Link copied — paste it in WhatsApp or anywhere'); }
+      catch (err) {   // clipboard blocked: show the link to copy by hand
+        const inp = box.querySelector('.tf-share-url'); inp.hidden = false; inp.value = url; inp.focus(); inp.select();
+      }
+    }
+  });
+}
+
+// Opened from a shared link: show just that trip as a guide
+async function renderSharedTrip(code) {
+  let t;
+  try { t = await decodeShare(code); } catch (e) { t = null; }
+  const page = document.createElement('main');
+  page.className = 'share-page';
+  if (!t || !t.name) {
+    page.innerHTML = `<div class="sp-wrap"><div class="tf-empty">This share link looks broken or incomplete. Ask for it again.</div><a class="sp-cta" href="${esc(shareBase())}">Open the travel map →</a></div>`;
+  } else {
+    document.title = `${t.name} — trip guide`;
+    const countries = [...new Set((t.cities || []).map(c => c.country))];
+    const spend = (t.expenses || []).reduce((s, e) => s + e.amount, 0);
+    const metrics = [[t.days, t.days === 1 ? 'Day' : 'Days'], [(t.stops || []).length || (t.cities || []).length, (t.stops && t.stops.length) ? 'Stops' : 'Cities'], [countries.length, countries.length === 1 ? 'Country' : 'Countries']];
+    if (spend) metrics.push([money(spend), 'Spent']);
+    const sec = (label, body) => `<section><div class="tf-s-label">${label}</div>${body}</section>`;
+    let h = `<header class="sp-head"><div class="sp-kicker">Trip guide</div>
+      <h1><span>${esc(t.flag)}</span> ${esc(t.name)}</h1>
+      <div class="tf-meta"><span>${esc(t.dateLabel)}</span>${countries.length ? `<span>${esc(countries.join(' · '))}</span>` : ''}</div></header>
+      <section><div class="tf-metrics" style="grid-template-columns:repeat(${metrics.length},1fr)">${metrics.map(([v, l]) => `<div class="tf-metric"><div class="tf-m-v">${esc(v)}</div><div class="tf-m-l">${l}</div></div>`).join('')}</div></section>`;
+    if (t.highlights && t.highlights.length) h += sec('Highlights', t.highlights.map(([i, x]) => `<div class="tf-hl"><span>${esc(i)}</span><span>${esc(x)}</span></div>`).join(''));
+    if (t.stops && t.stops.length) h += sec('Route', `<div class="tf-route">${t.stops.map(st => `
+      <div class="tf-stop"><div class="tf-st-h"><span class="tf-st-name">${esc(st.place)}</span><span class="tf-st-nights">${esc(st.nights)} night${st.nights === 1 ? '' : 's'}</span></div>
+        ${st.lodging ? `<div class="tf-st-sub">${esc(st.lodging.name)}${st.lodging.type && !st.lodging.name.toLowerCase().includes(st.lodging.type) ? ` · ${esc(st.lodging.type)}` : ''}${st.lodging.cost ? ` · ${money(st.lodging.cost)}` : ''}</div>` : ''}
+        ${st.transfer ? `<div class="tf-st-transfer">${esc(st.transfer)}</div>` : ''}</div>`).join('')}</div>`);
+    else if (t.cities && t.cities.length) h += sec('Places', t.cities.map(c => `<div class="tf-hl"><span>${esc(c.flag)}</span><span>${esc(c.name)}</span></div>`).join(''));
+    if (t.itinerary && t.itinerary.length) h += sec('Day by day', t.itinerary.map(d => {
+      const f = d.date ? fmtDay(d.date) : { d: '·', m: '' };
+      return `<div class="tf-day"><div class="tf-d-date"><b>${esc(f.d)}</b><span>${esc(f.m)}</span></div><div class="tf-d-body"><div class="tf-d-place">${esc(d.place)}</div><div class="tf-d-text">${esc(d.text)}</div>${d.note ? `<span class="tf-d-note">${esc(d.note)}</span>` : ''}</div></div>`;
+    }).join(''));
+    if (t.transport && t.transport.length) h += sec('Getting around', t.transport.map(m => `<div class="tf-move"><span class="tf-mv-ico">${esc(m.mode || '•')}</span><div class="tf-mv-main"><b>${esc(m.label)}</b>${m.detail ? `<span>${esc(m.detail)}</span>` : ''}</div></div>`).join(''));
+    const eats = (t.stops || []).filter(st => st.eat && st.eat.length);
+    if (eats.length) h += sec('Where to eat', eats.map(st => `<div class="tf-eat"><div class="tf-eg-l">${esc(st.place)}</div><div class="tf-chips">${st.eat.map(n => `<span class="tf-chip">${esc(n)}</span>`).join('')}</div></div>`).join(''));
+    if (spend) h += sec('Costs', `<div class="tf-lines">${t.expenses.map(e => `<div class="tf-li"><div class="tf-li-main"><b>${esc(e.label)}</b><span>${esc(e.category)}</span></div><span class="tf-li-amt">${money(e.amount)}</span></div>`).join('')}<div class="tf-li tf-total"><div class="tf-li-main"><b>Total</b></div><span class="tf-li-amt">${money(spend)}</span></div></div>`);
+    h += `<a class="sp-cta" href="${esc(shareBase())}">See the full travel map →</a>`;
+    page.innerHTML = `<div class="sp-wrap">${h}</div>`;
+  }
+  document.body.appendChild(page);
+  document.body.classList.add('share-mode');
+  scrollTo(0, 0);
+}
+if (location.hash.startsWith('#share=')) renderSharedTrip(location.hash.slice(7));
+addEventListener('hashchange', () => { if (location.hash.startsWith('#share=') || document.body.classList.contains('share-mode')) location.reload(); });
