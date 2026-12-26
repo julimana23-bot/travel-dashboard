@@ -1588,10 +1588,49 @@ function parseAmount(s) {
 const splitList = s => String(s || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
 const guessType = s => /airbnb/i.test(s) ? 'airbnb' : /hostel|hoster/i.test(s) ? 'hostel' : /hotel|inn|resort|lodge/i.test(s) ? 'hotel' : /amig|friend|family|casa/i.test(s) ? 'friends' : 'stay';
 const guessMode = s => /✈|avion|avión|vuelo|flight|fly|aero/i.test(s) ? '✈️' : /🚗|auto|car\b|drive|rent|taxi|uber/i.test(s) ? '🚗' : /bus|shuttle|jeep|van|combi/i.test(s) ? '🚐' : /tren|train|rail/i.test(s) ? '🚆' : /boat|ferry|barco|lancha/i.test(s) ? '⛴️' : '📍';
-const guessCategory = s => /avion|avión|vuelo|flight|aero/i.test(s) ? 'Flights' : /airbnb|hotel|hostel|inn|aloj|hosp|lodg|noche/i.test(s) ? 'Lodging' : /auto|car\b|rent|taxi|bus|tren|train|transfer|shuttle|traslado|uber|nafta|gas|peaje|toll/i.test(s) ? 'Transport' : /comida|food|restau|cena|almuerzo|desayuno/i.test(s) ? 'Food' : /tour|excursion|excursión|entrada|ticket|activ|museo|parque/i.test(s) ? 'Activities' : 'Other';
+const guessCategory = s => /avion|avión|vuelo|flight|aero|pasaje|boleto/i.test(s) ? 'Flights' : /airbnb|hotel|hostel|inn|aloj|hosp|lodg|noche/i.test(s) ? 'Lodging' : /auto|car\b|rent|taxi|bus|tren|train|transfer|shuttle|traslado|uber|nafta|gas|peaje|toll/i.test(s) ? 'Transport' : /comida|food|restau|cena|almuerzo|desayuno/i.test(s) ? 'Food' : /tour|excursion|excursión|entrada|ticket|activ|museo|parque/i.test(s) ? 'Activities' : 'Other';
 function fmtRange(a, b) {
   const f = x => { const d = new Date(x + 'T00:00'); return d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }); };
   return b && b !== a ? `${f(a)} – ${f(b)}` : f(a);
+}
+
+// Spanish (and English) country names a sheet might use → the map's names
+const COUNTRY_ALIASES = {
+  'escocia':'United Kingdom','inglaterra':'United Kingdom','gales':'United Kingdom','irlanda del norte':'United Kingdom','reino unido':'United Kingdom','uk':'United Kingdom','scotland':'United Kingdom','england':'United Kingdom','wales':'United Kingdom',
+  'francia':'France','espana':'Spain','italia':'Italy','alemania':'Germany','portugal':'Portugal','grecia':'Greece','croacia':'Croatia','polonia':'Poland','suiza':'Switzerland',
+  'austria':'Austria','belgica':'Belgium','paises bajos':'Netherlands','holanda':'Netherlands','irlanda':'Ireland','islandia':'Iceland','noruega':'Norway','suecia':'Sweden',
+  'finlandia':'Finland','dinamarca':'Denmark','republica checa':'Czechia','chequia':'Czechia','hungria':'Hungary','rumania':'Romania','turquia':'Turkey','lituania':'Lithuania',
+  'letonia':'Latvia','estonia':'Estonia','bosnia':'Bosnia and Herzegovina','estados unidos':'United States','eeuu':'United States','ee uu':'United States','usa':'United States',
+  'canada':'Canada','mexico':'Mexico','brasil':'Brazil','peru':'Peru','panama':'Panama','japon':'Japan','corea del sur':'South Korea','tailandia':'Thailand','camboya':'Cambodia',
+  'marruecos':'Morocco','egipto':'Egypt','sudafrica':'South Africa','kenia':'Kenya','jordania':'Jordan','nueva zelanda':'New Zealand','emiratos arabes':'United Arab Emirates'
+};
+function resolveCountry(s) {
+  const n = norm(String(s || '').replace(/[\u{1F1E6}-\u{1F1FF}]/gu, ''));
+  if (!n) return '';
+  if (COUNTRY_ALIASES[n]) return COUNTRY_ALIASES[n];
+  return Object.keys(GAZ_C).find(c => norm(c) === n) || countryFromFlag(s) || '';
+}
+// "Costa Azul\n(base en Niza)" → Niza; "Edimburgo\nSACAR ETA" → Edimburgo + a to-do.
+// The first line is the place; "(base en X)" / "(noche en X)" points at where you actually slept.
+function splitPlaceCell(raw) {
+  const lines = String(raw || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (!lines.length) return { place: '', extra: [] };
+  const all = lines.join(' ');
+  const base = all.match(/\((?:base|noche|nights?|based|dormir|dormimos)\s+(?:en|in)\s+([^)]+)\)/i);
+  let first = lines[0];
+  const extra = lines.slice(1).filter(l => !/^\(.*\)$/.test(l));
+  if (base) first = base[1];
+  const place = cleanImported(first.replace(/\([^)]*\)/g, '')).trim();
+  return { place, extra };
+}
+// "Airbnb ✅\nCockburn Street, Flat\nEdinburgh EH1 1BS" → name "Airbnb — Edinburgh", address kept privately
+function parseLodging(raw, place) {
+  const lines = String(raw || '').split(/\n+/).map(x => x.replace(/[✅✔☑️✓]/gu, '').trim()).filter(Boolean).filter(l => !/^https?:\/\//i.test(l));
+  let name = lines[0] || String(raw).trim();
+  if (/^(airbnb|hotel|hostel|depto|departamento|apartment)$/i.test(name)) name = `${name} — ${place}`;
+  const o = { name, type: guessType(raw) };
+  if (lines.length > 1) o.address = lines.slice(1).join(', ');
+  return o;
 }
 
 // ---- ADD TRIP: parsing ----
@@ -1599,6 +1638,7 @@ const KEYMAP = [
   [['fecha','date','dia','día','day'], 'date'],
   [['noches','nights','noche'], 'nights'],
   [['lugar','place','destino','ciudad','city','location'], 'place'],
+  [['pais','country'], 'country'],
   [['actividades','activities','actividad','plan','itinerario','notes','descripcion','descripción'], 'act'],
   [['hospedaje','alojamiento','lodging','hotel','stay'], 'lodging'],
   [['gastronomia','gastronomía','comida','food','restaurantes','restaurants','eat'], 'food'],
@@ -1633,6 +1673,12 @@ function matrixToDraft(matrix, sheetName) {
   if (rows.length < 2) return null;
   const header = rows[0].map(canonKey);
   if (!header.includes('place') && !header.includes('act') && !header.includes('date')) return null;
+  // "Gastos" often spans two columns — the label, then an untitled column with the amount
+  const li = header.indexOf('costlabel');
+  if (li >= 0 && !header.includes('amount') && !String(rows[0][li + 1] == null ? '' : rows[0][li + 1]).trim()) {
+    const vals = rows.slice(1).map(r => String(r[li + 1] == null ? '' : r[li + 1]).trim()).filter(Boolean);
+    if (vals.length && vals.every(v => parseAmount(v) != null)) header[li + 1] = 'amount';
+  }
   const objs = rows.slice(1).map(r => {
     const o = {}; header.forEach((k, i) => { if (k) o[k] = (r[i] == null ? '' : String(r[i])).trim(); });
     return o;
@@ -1640,31 +1686,43 @@ function matrixToDraft(matrix, sheetName) {
   return rowsToDraft(objs, sheetName);
 }
 function rowsToDraft(objs, name) {
-  const d = { name: cleanImported(name) || 'Trip', places: [], stops: [], itinerary: [], expenses: [], transport: [] };
+  // Sheet tabs often carry a status emoji ("✅ Sur", "🔜Costa Rica") — not part of the trip's name
+  const d = { name: cleanImported(String(name || '').replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '')) || 'Trip', places: [], stops: [], itinerary: [], expenses: [], transport: [] };
   let flagHint = countryFromFlag(name);
-  const stopByPlace = {}; let cur = null; const dates = [];
+  let cur = null, country = ''; const dates = [], todo = [];
+  d._placeCountry = {};
   objs.forEach(o => {
     const iso = parseDate(o.date);
     if (iso) dates.push(iso);
     if (!flagHint) flagHint = countryFromFlag(o.place) || countryFromFlag(o.act);
-    const place = cleanImported(o.place);
-    if (place) {
-      cur = stopByPlace[norm(place)];
-      if (!cur) { cur = { place, nights: 0, eat: [] }; stopByPlace[norm(place)] = cur; d.stops.push(cur); d.places.push(place); }
+    const ctry = resolveCountry(o.country);
+    if (ctry) country = ctry;
+    const { place, extra } = splitPlaceCell(o.place);
+    if (extra.length) todo.push(...extra);
+    // A new stop whenever the place changes — so London → Liverpool → London keeps both London legs
+    if (place && (!cur || norm(cur.place) !== norm(place))) {
+      cur = { place, nights: 0, eat: [] };
+      d.stops.push(cur);
+      if (!d.places.some(x => norm(x) === norm(place))) d.places.push(place);
     }
+    if (place && country && !d._placeCountry[place]) d._placeCountry[place] = country;
     const n = parseInt(o.nights, 10);
-    if (cur && !cur.nights && n) cur.nights = n;
-    if (cur && o.lodging && !cur.lodging) cur.lodging = { name: o.lodging, type: guessType(o.lodging) };
+    if (cur && place && !cur.nights && n) cur.nights = n;
+    if (cur && o.lodging && !cur.lodging) cur.lodging = parseLodging(o.lodging, cur.place);
     if (cur && o.transport && !cur.transfer) cur.transfer = o.transport;
     if (o.transport) d.transport.push({ mode: guessMode(o.transport), label: o.transport, detail: place || '' });
     if (cur && o.food) splitList(o.food).forEach(x => { if (!cur.eat.includes(x)) cur.eat.push(x); });
     if (o.act) d.itinerary.push({ date: iso || '', place: (cur && cur.place) || place || 'Travel', text: o.act });
-    const amt = parseAmount(o.amount), lbl = (o.costlabel || '').trim();
+    const amt = parseAmount(o.amount);
+    let lbl = (o.costlabel || '').trim();
+    // A bare "Hospedaje" / "Airbnb" next to a stop → say which stay it was
+    if (lbl && cur && /^(hospedaje|alojamiento|airbnb|hotel|hostel|lodging)$/i.test(norm(lbl))) lbl = `${lbl} — ${cur.place}`;
     if (amt != null && lbl && norm(lbl) !== 'total') d.expenses.push({ category: guessCategory(lbl), label: lbl, amount: amt });
     else if (amt != null && !lbl && (o.act || '').trim()) d.expenses.push({ category: 'Other', label: o.act.slice(0, 40), amount: amt });
   });
   d.stops.forEach(s => { if (!s.nights) s.nights = Math.max(1, d.itinerary.filter(it => norm(it.place) === norm(s.place)).length); });
   d.stops.forEach(s => { if (!s.eat.length) delete s.eat; });
+  if (todo.length) d.notes = 'To do: ' + todo.join(' · ');
   const sorted = dates.slice().sort();
   if (sorted.length) { d.startDate = sorted[0]; d.endDate = sorted[sorted.length - 1]; }
   const span = (d.startDate && d.endDate) ? Math.round((new Date(d.endDate) - new Date(d.startDate)) / 864e5) + 1 : 0;
@@ -1926,12 +1984,13 @@ function showReview(drafts, filename) {
 let _reviewDrafts = [];
 function revCard(d) {
   const distinct = [...new Set(d.places)];
-  const guesses = {}; distinct.forEach(p => guesses[p] = (GAZ_P[norm(p)] || {}).country || countryFromFlag(p) || d._flagCountry || '');
+  const fromSheet = d._placeCountry || {};
+  const guesses = {}; distinct.forEach(p => guesses[p] = fromSheet[p] || (GAZ_P[norm(p)] || {}).country || countryFromFlag(p) || d._flagCountry || '');
   const filled = [...new Set(Object.values(guesses))].filter(Boolean);
   const single = distinct.length === 1 || (filled.length === 1 && Object.values(guesses).every(Boolean));
   // Every place resolved from the gazetteer / an embedded flag → no need to ask, just show it
   const autoOk = single && filled.length === 1 &&
-    distinct.every(p => (GAZ_P[norm(p)] || {}).country || countryFromFlag(p));
+    distinct.every(p => fromSheet[p] || (GAZ_P[norm(p)] || {}).country || countryFromFlag(p));
   const spend = (d.expenses || []).reduce((s, e) => s + (+e.amount || 0), 0);
   const nStops = d.stops.length || distinct.length;
   const meta = `${d.days} day${d.days === 1 ? '' : 's'} · ${nStops} stop${nStops === 1 ? '' : 's'}${spend ? ` · $${Math.round(spend).toLocaleString('en-US')}` : ''}${d._namesFromTitle ? ` · ${distinct.length} places from the name` : ''}${d._dateSpanOff ? ' · ⚠ check dates' : ''}`;
@@ -1947,7 +2006,7 @@ function revCard(d) {
   const unknown = distinct.filter(p => !GAZ_P[norm(p)]);
   const coordFields = unknown.length
     ? `<div class="rev-fields" style="border-top:none;padding-top:4px">${unknown.map(p => `<label>${esc(p)} pin<input data-coord="${esc(p)}" placeholder="lat, lng (optional)"></label>`).join('')}</div>
-       <div class="rev-warn" style="color:#71717a">Unlisted places drop a pin at the country's centre — paste coordinates above for an exact spot.</div>`
+       <div class="rev-warn" style="color:#71717a">Places we don't know yet are looked up on the map when you import — paste coordinates above to pin an exact spot.</div>`
     : '';
   return rowEl(`<div class="rev-card">
     <div class="rev-top">
@@ -1963,7 +2022,7 @@ function revCard(d) {
     ${coordFields}
   </div>`);
 }
-function commitImport() {
+async function commitImport() {
   const cards = [...document.querySelectorAll('#revList .rev-card')];
   const picked = [];
   cards.forEach((card, i) => {
@@ -1982,6 +2041,18 @@ function commitImport() {
   });
   if (!picked.length) { addMsg('err', 'Tick at least one trip to import.'); return; }
   if (picked.some(p => p.card.classList.contains('bad'))) { addMsg('err', 'Pick a country for every place in the highlighted trips.'); return; }
+  // Places the gazetteer doesn't know get looked up online, one at a time (OSM asks for ≤1 req/s)
+  const todo = [];
+  picked.forEach(({ d, pc, coords }) => d.places.forEach(p => { if (!coords[p] && !GAZ_P[norm(p)] && norm(p) !== norm(pc[p])) todo.push([p, pc[p], coords]); }));
+  if (todo.length) {
+    const btn = document.getElementById('importBtn');
+    btn.disabled = true; btn.textContent = 'Locating…';
+    for (const [i, [p, c, coords]] of todo.entries()) {
+      if (i) await new Promise(r => setTimeout(r, 1100));
+      const hit = await geocodeOnline(p, c);
+      if (hit) coords[p] = hit;
+    }
+  }
   let firstId = null;
   picked.forEach(({ card, d, pc, coords }) => {
     const name = card.querySelector('.rev-name-input').value.trim() || d.name;
